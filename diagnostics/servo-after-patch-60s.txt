@@ -1,0 +1,5 @@
+samples 292
+servo 1 counts Counter({1505: 292})
+servo 2 434 927
+servo 3 1482 1502
+servo 4 1463 1508

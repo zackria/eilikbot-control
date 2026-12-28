@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EilikBot Control</title>
+<style>
+:root{--bg:#0d0f14;--card:#161a22;--line:#262c38;--text:#eef1f6;--muted:#8b93a5;--accent:#5ee6c5;--warn:#ff7a85}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Inter",sans-serif;padding:clamp(12px,2.5vw,24px);max-width:1360px;margin:auto}
+header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:20px}
+h1{font-size:22px;letter-spacing:-.02em;margin-right:auto}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:14px}
+main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);grid-template-areas:"motors" "sensors" "dance" "say"}
+#card-motors{grid-area:motors}#card-dance{grid-area:dance}#card-sensors{grid-area:sensors}#card-say{grid-area:say}
+@media (min-width:700px){main{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"motors dance" "sensors say"}}
+/* Sensors takes only its own height, and "say" fills the column below it. */
+@media (min-width:1040px){main{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto 1fr;grid-template-areas:"motors dance sensors" "motors dance say"}}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+button,input,select{font:inherit;color:var(--text);background:#1e2430;border:1px solid var(--line);border-radius:10px;padding:9px 14px}
+button{cursor:pointer;transition:transform .12s,border-color .12s,background .12s;text-transform:capitalize}
+button:hover{border-color:var(--accent)}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);border-color:var(--accent);color:#06221b;font-weight:600}
+.danger{color:var(--warn);border-color:#57303a}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.row:first-of-type{margin-top:0}
+.check{flex-wrap:nowrap;align-items:flex-start}.check input{flex:none;margin-top:3px}
+.sensor{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.sensor i{width:14px;height:14px;border-radius:50%;background:#2b3342}
+.sensor.on i{background:var(--accent);box-shadow:0 0 12px var(--accent)}
+.sensor span{flex:1}.sensor small{color:var(--muted)}
+.live{display:flex;gap:6px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grow{flex:1;min-width:0}
+label{color:var(--muted);font-size:13px}
+input[type=range]{width:100%;padding:0;border:0;background:none;accent-color:var(--accent)}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+.joint{display:flex;justify-content:space-between;margin-top:10px}
+.joint output{font-variant-numeric:tabular-nums;color:var(--accent)}
+#status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+#dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+#status.busy #dot{background:var(--accent);box-shadow:0 0 10px var(--accent)}
+#status.error{color:var(--warn)} #status.error #dot{background:var(--warn)}
+svg{display:block;margin:0 auto 6px;width:190px;height:170px}
+.hint{color:var(--muted);font-size:13px;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>EilikBot Control</h1>
+  <div id="status" role="status"><span id="dot"></span><span id="message">Ready</span></div>
+  <label class="live"><input id="live" type="checkbox" checked> Live</label>
+  <button id="home">Home pose</button>
+  <button id="stop" class="danger">Stop</button>
+</header>
+<main>
+  <section id="card-motors">
+    <h2>Motors</h2>
+    <svg viewBox="0 0 190 170" aria-label="Preview of the commanded pose">
+      <ellipse cx="95" cy="158" rx="52" ry="8" fill="#0d0f14"/>
+      <g id="p-base">
+        <rect x="64" y="92" width="62" height="62" rx="24" fill="#2b3342"/>
+        <rect id="p-left" x="44" y="98" width="16" height="46" rx="8" fill="#465168"/>
+        <rect id="p-right" x="130" y="98" width="16" height="46" rx="8" fill="#465168"/>
+        <g id="p-head">
+          <rect x="45" y="18" width="100" height="76" rx="30" fill="#384154"/>
+          <rect x="56" y="30" width="78" height="50" rx="18" fill="#0a0c10"/>
+          <ellipse cx="78" cy="55" rx="8" ry="11" fill="#5ee6c5"/>
+          <ellipse cx="112" cy="55" rx="8" ry="11" fill="#5ee6c5"/>
+        </g>
+      </g>
+    </svg>
+    <div id="sliders"></div>
+    <p class="hint">Left and right are the robot's own arms. Sliders and numbers follow the motors while Live is ticked. The sensor cannot see past 1480. Head and base ranges are limited so the face stays toward you. Untick Live before flashing or using the command line.</p>
+  </section>
+
+  <section id="card-dance">
+    <h2>Dance</h2>
+    <div class="row"><label class="grow">Music <select id="music" style="width:100%"></select></label></div>
+    <div class="row"><label class="grow">Speed: <output id="bpm-out">100</output> bpm<input id="bpm" type="range" min="60" max="140" value="100"></label></div>
+    <div class="row"><label>Phrases <input id="loops" type="number" min="1" max="32" value="4" style="width:80px"></label>
+      <button id="dance" class="primary grow">Start dance</button></div>
+    <p class="hint">Stop ends the motion, music and voice, then returns home.</p>
+    <h2 style="margin-top:24px">Animate</h2>
+    <div class="grid" id="gestures"></div>
+    <h2 style="margin-top:24px">Faces</h2>
+    <div class="grid" id="faces"></div>
+  </section>
+
+  <section id="card-sensors">
+    <h2>Sensors</h2>
+    <div id="sensors"></div>
+    <p class="hint">Touch each pad to see which number it is. Touching may also make the robot react by itself.</p>
+  </section>
+
+  <section id="card-say">
+    <h2>Say a word</h2>
+    <form id="say" class="row">
+      <input id="words" class="grow" maxlength="80" placeholder="Hello!" aria-label="Words to say">
+      <button class="primary">Say</button>
+    </form>
+    <div class="row check"><input id="aloud" type="checkbox" checked><label for="aloud">Speak through this computer</label></div>
+    <p class="hint">Words appear on Eilik's screen. The voice comes from the computer: the robot only plays its built-in sounds.</p>
+    <h2 style="margin-top:24px">Built-in routines</h2>
+    <div class="row"><input id="routine" class="grow" value="6/07/05/02" aria-label="Routine ID"><button id="play">Play</button></div>
+    <div class="row"><button id="surprise" class="grow">Surprise me</button></div>
+    <div class="row check"><input id="motion" type="checkbox"><label for="motion">Include the routine's own motion (it may turn away from you)</label></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let config, pose, timer, pending = {};
+const shown = {}, touched = {};  // measured text per joint; when its slider was last used
+const dragging = j => Date.now() - (touched[j] || 0) < 800;
+
+function show(state) {
+  const box = $('status');
+  box.className = state.error ? 'error' : state.job ? 'busy' : '';
+  $('message').textContent = state.error || (state.job ? 'Running: ' + state.job : 'Ready' + (config?.demo ? ' (demo, no robot)' : ''));
+}
+
+async function call(name, body = {}) {
+  try {
+    const reply = await fetch('/api/' + name, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const data = await reply.json();
+    show(data);
+    return reply.ok ? data : null;
+  } catch {
+    show({error: 'The panel server is not running'});
+  }
+}
+
+function draw() {
+  const at = j => (pose[j] - config.limits[j][0]) / (config.limits[j][1] - config.limits[j][0]);
+  const turn = j => (pose[j] - config.home[j]) / 200;
+  $('p-base').style.transform = `translateX(${turn('base') * 16}px)`;
+  $('p-head').style.transform = `translateX(${turn('head') * 36}px)`;
+  $('p-left').setAttribute('transform', `rotate(${20 - at('left') * 140} 138 104) translate(86 0)`);
+  $('p-right').setAttribute('transform', `rotate(${-20 + at('right') * 140} 52 104) translate(-86 0)`);
+  for (const j in pose) {
+    if (!dragging(j)) $('s-' + j).value = pose[j];
+    $('o-' + j).textContent = shown[j] ?? pose[j];
+  }
+}
+
+function button(parent, label, action) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.onclick = action;
+  $(parent).append(b);
+}
+
+async function init() {
+  config = await (await fetch('/api/config')).json();
+  pose = {...config.home};
+  const names = {right: 'Right arm', left: 'Left arm', base: 'Base (body turn)', head: 'Head turn'};
+  for (const j of ['left', 'right', 'head', 'base']) {
+    const [low, high] = config.limits[j];
+    $('sliders').insertAdjacentHTML('beforeend',
+      `<div class="joint"><label for="s-${j}">${names[j]}</label><output id="o-${j}"></output></div><input type="range" id="s-${j}" min="${low}" max="${high}">`);
+    $('s-' + j).oninput = e => {
+      touched[j] = Date.now();
+      delete shown[j];
+      pose[j] = pending[j] = Number(e.target.value);
+      draw();
+      // Send at most one move every 150 ms while dragging.
+      timer ||= setTimeout(() => { call('move', {joints: pending, duration: 0.2}); pending = {}; timer = 0; }, 150);
+    };
+  }
+  $('music').add(new Option('No music', ''));
+  config.songs.forEach((s, i) => $('music').add(new Option('Track ' + (i + 1) + '  (' + s + ')', s)));
+  $('music').selectedIndex = 1;
+  config.gestures.forEach(n => button('gestures', n, () => call('gesture', {name: n})));
+  config.faces.forEach(n => button('faces', n, () => call('emote', {name: n})));
+  draw();
+  show({});
+  watch();
+}
+
+$('bpm').oninput = e => $('bpm-out').textContent = e.target.value;
+$('dance').onclick = () => call('dance', {bpm: $('bpm').value, loops: $('loops').value, music: $('music').value});
+$('say').onsubmit = e => { e.preventDefault(); call('say', {text: $('words').value, aloud: $('aloud').checked}); };
+$('play').onclick = () => call('play', {id: $('routine').value, motion: $('motion').checked});
+$('surprise').onclick = async () => { const d = await call('surprise', {motion: $('motion').checked}); if (d) $('routine').value = d.id; };
+$('stop').onclick = async () => {
+  clearTimeout(timer); timer = 0; pending = {};  // drop slider moves still waiting to be sent
+  $('message').textContent = 'Stopping…';
+  if (await call('stop')) { pose = {...config.home}; draw(); }
+};
+$('home').onclick = async () => { if (await call('home')) { pose = {...config.home}; draw(); } };
+const seen = {};  // name -> {stamp, count}
+// Positions past BLIND all read about the same, so keep the slider where it was put.
+const BLIND = 1480;
+function follow(measured) {
+  for (const j in measured) {
+    const value = measured[j], [low, high] = config.limits[j];
+    if (dragging(j)) continue;
+    shown[j] = value === 0 ? 'off' : value >= BLIND ? BLIND + '+' : value;
+    if (value === 0 || (value >= BLIND && pose[j] >= BLIND)) continue;
+    pose[j] = Math.min(high, Math.max(low, value));
+  }
+  draw();
+}
+
+function showSensors(list) {
+  for (const s of list) {
+    const old = seen[s.name];
+    // A new stamp is a press, even one too short to catch while held.
+    const tapped = old && s.stamp !== old.stamp;
+    seen[s.name] = {stamp: s.stamp, count: (old?.count || 0) + (tapped ? 1 : 0)};
+    let row = document.querySelector(`[data-sensor="${s.name}"]`);
+    if (!row) {
+      $('sensors').insertAdjacentHTML('beforeend', `<div class="sensor" data-sensor="${s.name}"><i></i><span>${s.name}</span><small></small></div>`);
+      row = $('sensors').lastElementChild;
+    }
+    row.classList.toggle('on', s.pressed || tapped);
+    row.querySelector('small').textContent = seen[s.name].count + (seen[s.name].count === 1 ? ' press' : ' presses');
+  }
+}
+
+let watching = false, lost = '';
+async function watch() {
+  if (watching) return;
+  watching = true;
+  while ($('live').checked) {
+    let data = {};
+    if (!document.hidden) {
+      try {
+        const reply = await fetch('/api/live', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+        data = await reply.json();
+      } catch { data = {error: 'The panel server is not running'}; }
+    }
+    if (data.pose) {
+      follow(data.pose);
+      showSensors(data.sensors);
+      if (lost) { lost = ''; show(data); }
+    } else if (data.error && data.error !== lost) {
+      lost = data.error;
+      show(data);
+    }
+    // Retry slowly while the robot is unplugged.
+    await new Promise(done => setTimeout(done, data.error ? 2000 : 150));
+  }
+  watching = false;
+  call('unwatch');
+}
+$('live').onchange = watch;
+let was = null;
+setInterval(async () => {  // asks the panel server only; the robot is not contacted
+  const state = await (await fetch('/api/state')).json();
+  if (state.job !== was) show(state);
+  was = state.job;
+}, 700);
+init();
+</script>
+</body>
+</html>

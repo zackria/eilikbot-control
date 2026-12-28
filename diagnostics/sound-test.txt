@@ -1,0 +1,6 @@
+reply (166, b'\x01')
+servo 1 860 1447 distinct 16
+servo 2 240 1444 distinct 46
+servo 3 1085 1511 distinct 20
+servo 4 1124 1511 distinct 12
+screen changed True

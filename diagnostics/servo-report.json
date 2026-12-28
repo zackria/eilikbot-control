@@ -1,0 +1,22 @@
+{
+  "captured_at": "2026-11-01T16:49:57.264142+00:00",
+  "servo_targets_sent": false,
+  "movement_verified": false,
+  "device": {
+    "model": 103003,
+    "firmware": 13
+  },
+  "device_info_hex": "55 34 34 34 32 34 09 01 31 31 36 38 5b 92 01 00 0d 00 00 00 00 00 00 00 fe 00 00 00 00 00 00 00 00 00",
+  "bundled_catalog": {
+    "model": 103003,
+    "firmware": 9
+  },
+  "firmware_matches_catalog": false,
+  "positions": {
+    "1": 1227,
+    "2": 595,
+    "3": 1508,
+    "4": 1495
+  },
+  "zero_feedback": false
+}

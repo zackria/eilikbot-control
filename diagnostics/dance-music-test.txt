@@ -1,0 +1,7 @@
+largest error after settling {'right': 269, 'left': 802, 'base': 148, 'head': 262}
+largest error after settling {'right': 198, 'left': 576, 'base': 255, 'head': 68}
+largest error after settling {'right': 902, 'left': 637, 'base': 148, 'head': 145}
+largest error after settling {'right': 637, 'left': 466, 'base': 148, 'head': 142}
+largest error after settling {'right': 127, 'left': 382, 'base': 65, 'head': 71}
+largest error after settling {'right': 505, 'left': 463, 'base': 165, 'head': 148}
+end {'right': 1166, 'left': 1285, 'base': 1508, 'head': 1502}
